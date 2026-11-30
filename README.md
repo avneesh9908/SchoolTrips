@@ -46,6 +46,13 @@ Set these where the site is hosted (Netlify → Site settings → Environment va
 | `ADMIN_EMAILS` | comma-separated staff addresses that may see every grade |
 | `STAFF_CSV_URL` | the school's `StaffData.csv` feed. Anyone in its `SchoolEmailID` column with an allowed domain sees every grade |
 | `STAFF_EMAIL_DOMAINS` | optional, defaults to `fsksurat.in,fountainheadschools.org` |
+| `TRIP_ACCESS` | optional. Moves single students to another group's trip: `student@fsksurat.in=mlc`, comma-separated. The child sees only that trip |
+
+To move one student onto another trip (for example a Grade 10 student going to MLC, Manali),
+set `TRIP_ACCESS` on Railway to `their.school.email@fsksurat.in=mlc` and redeploy. Use the
+email that's on the student's roster row, preferably the student's own address. A parent
+address moves every child under it. The trip id is the same one in the URL (`mlc`, `g5`, `g10`…),
+and an id that doesn't exist is ignored.
 
 The feed adds to `ADMIN_EMAILS` and doesn't replace it: listed addresses keep access either way.
 The domain alone is never enough, because students hold `@fsksurat.in` addresses too. If the

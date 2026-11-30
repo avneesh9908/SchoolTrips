@@ -1,6 +1,7 @@
 import { csvToObjects } from '../../src/data/csv.js'
 import { toStudent } from '../../src/data/normalize.js'
 import { matchStudent } from '../../src/lib/identity.js'
+import { GRADES, normalizeGradeId } from '../../src/lib/grades.js'
 import { verifyGoogleIdToken, SignInError } from './googleToken.js'
 import { issueListPass } from './studentList.js'
 
@@ -101,6 +102,39 @@ async function isStaff(email) {
   return (await loadStaffEmails()).has(email)
 }
 
+/**
+ * One-off trip moves (2026-11-30): a student who goes on another group's trip
+ * though the roster says otherwise, e.g. a Grade 10 student going to Manali.
+ *
+ *   TRIP_ACCESS="student@fsksurat.in=mlc, other@fsksurat.in=g5"
+ *
+ * Each entry is an email from the roster row (the student's own address, or a
+ * parent's) and the trip id. The matching child's trip is REPLACED by that trip,
+ * as for a Mavericks student, and only that child's: use the student's own
+ * address so a sibling sharing the parent's address is not moved too.
+ *
+ * A server variable, not a sheet or a committed file: the school's sheets are
+ * not ours to change, and the repo is public. An entry naming a trip that does
+ * not exist is ignored, so a typo cannot open anything.
+ */
+const TRIP_ACCESS = new Map(
+  (process.env.TRIP_ACCESS || '')
+    .split(/[,;\n]/)
+    .map((pair) => pair.split('=').map((p) => p.trim()))
+    .filter(([email, trip]) => email && trip)
+    .map(([email, trip]) => [email.toLowerCase(), normalizeGradeId(trip)])
+    .filter(([, trip]) => GRADES.some((g) => g.id === trip))
+)
+
+/** The trip a roster row has been moved to by TRIP_ACCESS, or '' for none. */
+function movedTripFor(student) {
+  for (const email of [...(student.studentEmails || []), ...(student.emails || [])]) {
+    const trip = TRIP_ACCESS.get(email)
+    if (trip) return trip
+  }
+  return ''
+}
+
 /** "vardan.kabra" -> "Vardan Kabra", just for the greeting. */
 function nameFromEmail(email) {
   return email
@@ -196,6 +230,8 @@ export async function resolveSignIn(credential) {
         name: s.name,
         grade: s.grade,
         section: s.section,
+        // Only present for a TRIP_ACCESS student; `tripGradeFor` reads it.
+        ...(movedTripFor(s) ? { trip: movedTripFor(s) } : {}),
       })),
     },
   }

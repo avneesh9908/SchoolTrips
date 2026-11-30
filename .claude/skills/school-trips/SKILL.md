@@ -2508,6 +2508,38 @@ an MLC student keeps their own grade and carries the **section** `Mavericks - 9`
   destination, vehicle), `AuthContext`'s allowed grades / `activeGrade`, and the trip page's
   "Not your child's grade" message all read it. **It REPLACES the child's grade, it does not add
   to it**: a Mavericks‑9 family is refused `/trip/g9`, a Mavericks‑6 family `/trip/g6`.
+- **Open request (2026-11-30, branch `access-design`): one-off students on another group's trip.**
+  The school asked for a Grade 10 student who is not in a Mavericks section to get the MLC
+  (Manali) trip. The roster section cannot express that. Proposed: a private "Trip access" sheet
+  (student ID, name, trip), read on the server with the service account and applied in
+  `tripGradeFor`/`/api/lookup`. Never put student names in the public trip workbook, and never
+  give a student staff access, because staff see every grade. Open questions: should the
+  student keep their own grade's trip too, and which roster column identifies them? (unconfirmed)
+  **Later the same day the user said they are not allowed to change sheet sharing or data**, so
+  the private sheet is out. The new proposal is a server environment variable, `TRIP_ACCESS`,
+  like `ADMIN_EMAILS`. It cannot go in a committed file because the repo is public. Each
+  change means editing Railway's env and redeploying.
+  **Built the same day, keyed by EMAIL, not student ID** (the user's choice: "i give you one
+  mail id only"). `TRIP_ACCESS="email=trip, …"` is parsed in `lookup.js`. A roster row whose
+  `studentEmails` or `emails` contains the address gets a `trip` field in the
+  `/api/lookup` reply. `tripGradeFor` returns `student.trip` first, if it is a real GRADES
+  id. It **replaces** the child's trip, like Mavericks; the user said "manipulate this
+  grade" and was not asked again. Use the student's own address, because a parent address
+  moves every sibling. Unknown trip ids are dropped at parse time, and matching is
+  case-insensitive. Tested with a fake roster and a fake tokeninfo: the listed child went to
+  mlc, a sibling under the same parent stayed g8, an unlisted child stayed g10. `vite build`
+  passed. Not deployed. The real address is never written in the repo or this skill.
+  **Twist:** in the local roster copy (`public/local-roster/students.csv`), the student in that
+  request is already in section `Mavericks - 10`, so the existing rule should already send
+  them to `mlc`. The live roster wasn't checked, because `.env` has no `ROSTER_CSV_URL`. The
+  live site does have the Mavericks rule (bundle `index-66KotCA4.js`), and Railway deploys
+  were green through 2026-11-28. **Lesson: before building an exception for "X can't see
+  trip Y", check X's section in the roster.** The school may be asking for something the
+  rule already gives. **Confirmed 2026-11-30 by the user: the student's card shows Manali on
+  the live site.** The existing Mavericks rule already covered them, so `TRIP_ACCESS` wasn't
+  needed for this case. The user chose to keep it: committed on `access-design` and not merged
+  into `main`. Nothing is live until it is merged and pushed and `TRIP_ACCESS` is set on
+  Railway.
 - **`student.grade` is untouched.** It is still the code pill on the card ("G6"), the top bar's
   "Name · Grade 6", and what `allowsStudentLogin` reads — so a Mavericks‑9 student signs in with
   their own address and a Mavericks‑6 one still needs the parent's. No server change:
@@ -3496,6 +3528,7 @@ Raised in `docs/DATA-HANDOVER.md`; none answered yet. Do not assume any of these
 - `legacy/trip-explorer.html` is frozen reference. Do not edit it.
 
 ## Changelog
+- 2026-11-30 — Branch `access-design` made. Logged the request to put one Grade 10 non-Mavericks student on the MLC trip, plus a proposed private "Trip access" sheet (not built yet). The user can't change sheet access, so the plan switched to a server-only `TRIP_ACCESS` env var. It was then built keyed by email (`email=trip`), replaces the child's trip, and is tested locally but not committed or deployed. Then it turned out not to be needed: the student was already Mavericks‑10 and sees Manali live.
 - 2026-11-28 — Private (not link-shared) student lists, three attempts in one day:
   1. **iframe of gviz `out:html`**: works for a viewer whose Google account can open the sheet
      (the user's screenshot), but it is Google's raw table with a dozen empty grid columns. The

@@ -131,6 +131,8 @@ const MLC_OWN_TRIP_FROM_GRADE = 7
  * and what the Grade 7 student-login rule reads.
  */
 export function tripGradeFor(student) {
+  // A one-off move set on the server (TRIP_ACCESS in lookup.js) wins over both rules.
+  if (student?.trip && GRADES.some((g) => g.id === student.trip)) return student.trip
   const grade = student?.grade || ''
   if (!isMavericks(student?.section)) return grade
   const n = gradeNumber(grade)
