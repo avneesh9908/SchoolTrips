@@ -1327,6 +1327,29 @@ But the tab does hand a grade's parents a route to their batch's names, so the c
 decision is the school's and should not be quietly widened. Do not start rendering list CONTENT in
 the page on the strength of this tab existing.
 
+### The itinerary SHEET is drawn on the page, and Safety has its own tab again (2026-12-02)
+User: "show the itinerary here through a sheet and show safety and do and dont next new tab".
+- **Itinerary**: the g7 itinerary chip is a Google **Sheet**. `ItineraryCards` gets `live` +
+  `reader={LiveItinerary}` (`src/components/LiveItinerary.jsx`); a Doc chip stays a link card.
+  The sheet has NO header row: one column holds either `Day N …` or a time, the next the activity.
+  `groupDays()` drops empty columns, makes a lone first-column cell a sticky day heading, and keeps a
+  lone cell further right as a time-less activity.
+- **Read with `/export?format=csv&gid=`, NOT `gviz/tq`.** gviz types the column by majority (times),
+  so every `Day N` heading came back blank and Day 2+ vanished. `/export` keeps displayed text and
+  answers with CORS (measured from localhost). Private sheet → `readThroughServer` (now exported
+  from `LiveList`). Verified g7: 8 days, 47 items. The sheet itself writes "Day -3".
+- **Safety & Do's** is a tab again (`SafetySection`, id `safety`, label `Safety & Do's`), straight
+  after Itinerary; it holds the same two `chip-row` columns that used to sit inside Itinerary, and
+  is `wide` in `TripStage` like Itinerary. This reverses "The Safety tab is gone" below.
+  1280×720: decks 565×317, window scroll 0; 375px: no horizontal overflow.
+- **Most grades' itinerary sheets are PRIVATE (measured 2026-12-02, anonymous `/export`)**: 401 for
+  sk, g1, g2, g4, g5, g6, g9 (B1+B2, same file) and mlc; shared (drawn as a table) for g3, g7, g8 B2.
+  jk/g10/g11 had no trip page. The server fallback can't help: no `GOOGLE_SERVICE_ACCOUNT_JSON`
+  locally and unconfirmed on Railway. A private sheet now renders NO note, just the card's
+  "Open the day-by-day plan" link. Fix is the school's: "Anyone with the link → Viewer" on each.
+  Re-check: `curl -s -o /dev/null -w '%{http_code}' "https://docs.google.com/spreadsheets/d/<id>/export?format=csv&gid=<gid>"`
+  (307 = shared, 401 = private).
+
 ### The Itinerary links are FILLED CARDS with the batch's dates — and this took four attempts
 `ItineraryCards` + `.itin-card`: a navy panel per batch carrying the `B1`/`B2` pill in `--amber`, the
 batch's dates as a Fraunces heading, its section list, and one "Open the day-by-day plan ↗" line
@@ -2537,9 +2560,10 @@ an MLC student keeps their own grade and carries the **section** `Mavericks - 9`
   trip Y", check X's section in the roster.** The school may be asking for something the
   rule already gives. **Confirmed 2026-11-30 by the user: the student's card shows Manali on
   the live site.** The existing Mavericks rule already covered them, so `TRIP_ACCESS` wasn't
-  needed for this case. The user chose to keep it: committed on `access-design` and not merged
-  into `main`. Nothing is live until it is merged and pushed and `TRIP_ACCESS` is set on
-  Railway.
+  needed for this case. The user chose to keep it. **On `main` and live since 2026-11-30
+  (`cda2707`)**: pushed as avneesh9908, the Actions deploy was green, `/healthz` returns ok and
+  `/api/lookup` without a token returns 401. It is dormant until someone sets `TRIP_ACCESS` on
+  Railway; none is set as of that date.
 - **`student.grade` is untouched.** It is still the code pill on the card ("G6"), the top bar's
   "Name · Grade 6", and what `allowsStudentLogin` reads — so a Mavericks‑9 student signs in with
   their own address and a Mavericks‑6 one still needs the parent's. No server change:
@@ -3528,7 +3552,9 @@ Raised in `docs/DATA-HANDOVER.md`; none answered yet. Do not assume any of these
 - `legacy/trip-explorer.html` is frozen reference. Do not edit it.
 
 ## Changelog
-- 2026-11-30 — Branch `access-design` made. Logged the request to put one Grade 10 non-Mavericks student on the MLC trip, plus a proposed private "Trip access" sheet (not built yet). The user can't change sheet access, so the plan switched to a server-only `TRIP_ACCESS` env var. It was then built keyed by email (`email=trip`), replaces the child's trip, and is tested locally but not committed or deployed. Then it turned out not to be needed: the student was already Mavericks‑10 and sees Manali live.
+- 2026-12-02 — "Some grades don't show the itinerary": their sheets are private (401) — sk, g1, g2, g4, g5, g6, g9, mlc. Sharing problem, not code. The error line was removed so those cards show just the open link. Not committed.
+- 2026-12-02 — Itinerary sheet drawn on the page (`LiveItinerary`, read via `/export?format=csv` because gviz blanked the Day headings); Safety and Do's/Don'ts moved to their own `Safety & Do's` tab after Itinerary. Verified locally on g7; not committed.
+- 2026-11-30 — Branch `access-design` made. Logged the request to put one Grade 10 non-Mavericks student on the MLC trip, plus a proposed private "Trip access" sheet (not built yet). The user can't change sheet access, so the plan switched to a server-only `TRIP_ACCESS` env var. It was then built keyed by email (`email=trip`), replaces the child's trip, and is tested locally but not committed or deployed. Then it turned out not to be needed: the student was already Mavericks‑10 and sees Manali live. It was kept anyway, merged into `main` and deployed (`cda2707`), and stays dormant until `TRIP_ACCESS` is set.
 - 2026-11-28 — Private (not link-shared) student lists, three attempts in one day:
   1. **iframe of gviz `out:html`**: works for a viewer whose Google account can open the sheet
      (the user's screenshot), but it is Google's raw table with a dozen empty grid columns. The

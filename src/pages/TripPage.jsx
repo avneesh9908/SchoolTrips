@@ -9,6 +9,7 @@ import { useDestinationPhoto } from '../data/useDestinationPhoto'
 import { config } from '../config'
 import { describeDoc } from '../lib/docPreview'
 import { LiveList } from '../components/LiveList'
+import { LiveItinerary } from '../components/LiveItinerary'
 import { slidePreviewFor, soleSlideDeck } from '../lib/slidePreviews'
 import { Section } from '../components/Section'
 import { DocCard } from '../components/DocCard'
@@ -419,18 +420,21 @@ function buildSections(trip, photo, grade) {
   // `trip.batches` is deliberately NOT a reason to open this tab any more: the batch
   // dates are on Overview since 2026-08-18, so a sheet with batches and nothing else
   // would have opened an Itinerary tab with nothing in it.
-  if (trip.itinerary.length || itineraryDocs.length || guidelineColumns.length) {
+  if (trip.itinerary.length || itineraryDocs.length) {
     out.push({
       id: 'itinerary',
       label: 'Itinerary',
-      node: (
-        <ItinerarySection
-          key="itinerary"
-          trip={trip}
-          itineraryDocs={itineraryDocs}
-          columns={guidelineColumns}
-        />
-      ),
+      node: <ItinerarySection key="itinerary" trip={trip} itineraryDocs={itineraryDocs} />,
+    })
+  }
+
+  // Safety and Do's/Don'ts left Itinerary for a tab of their own, straight after it
+  // (2026-12-02: "show shafty and do and dont next new tab").
+  if (guidelineColumns.length) {
+    out.push({
+      id: 'safety',
+      label: "Safety & Do's",
+      node: <SafetySection key="safety" columns={guidelineColumns} />,
     })
   }
 
@@ -855,7 +859,7 @@ function TripStage({ sections, current, onSelect }) {
   // the edges but the boxes themselves taking the whole window instead of a 1400px
   // column with canvas down both sides (2026-08-18). Its content is four boxes and
   // two cards — the wider they are, the fewer lines each one wraps to.
-  const wide = current.id === 'itinerary'
+  const wide = current.id === 'itinerary' || current.id === 'safety'
   // Switching a tab also puts the reader at the top of it — see `scrollToPanel`.
   // Wrapped here rather than inside `onSelect` because the other two tab layouts
   // share that callback and neither of them may move the window.
@@ -1307,12 +1311,12 @@ function CarrySection({ docs, lines, slides }) {
  * `null` means the fetch has not resolved: neither is shown, which is why the link
  * does not flash in and then vanish under a table that was about to arrive.
  */
-function LiveDocCard({ url, action, children }) {
+function LiveDocCard({ url, action, reader: Reader = LiveList, children }) {
   const [names, setNames] = useState(null)
   return (
     <div className="itin-card is-live">
       {children}
-      <LiveList url={url} onResolved={setNames} />
+      <Reader url={url} onResolved={setNames} />
       {names === 0 && (
         <a className="itin-card-open" href={url} target="_blank" rel="noopener noreferrer">
           {action} ↗
@@ -1328,6 +1332,7 @@ function ItineraryCards({
   kind = 'Itinerary',
   action = 'Open the day-by-day plan',
   live = false,
+  reader,
 }) {
   const byLabel = new Map(batches.map((b) => [b.label, b]))
 
@@ -1371,7 +1376,7 @@ function ItineraryCards({
          */
         if (isLive) {
           return (
-            <LiveDocCard key={`itin-${i}`} url={d.url} action={action}>
+            <LiveDocCard key={`itin-${i}`} url={d.url} action={action} reader={reader}>
               {body}
             </LiveDocCard>
           )
@@ -1394,18 +1399,21 @@ function ItineraryCards({
   )
 }
 
-function ItinerarySection({ trip, itineraryDocs, columns }) {
-  // No section heading: the tab is already labelled "Itinerary", and the 86px it
-  // cost was the difference between this tab fitting the window and scrolling.
-  // The column headings below carry the meaning that matters here.
+function ItinerarySection({ trip, itineraryDocs }) {
+  // No section heading: the tab is already labelled "Itinerary".
   return (
-    <Section id="itinerary" className={columns.length ? 'is-stretch' : undefined}>
-      {/* The batch dates ARE on these cards, unlike the 2026-08-18 rule that kept them
-          on Overview only. That rule was about not printing the same block twice on one
-          screen; here they are not a repeated block but the label that tells a parent
-          which of the two links is theirs. */}
+    <Section id="itinerary">
+      {/* The batch dates ARE on these cards: they tell a parent which link is theirs.
+          `live` (2026-12-02, "show the itinerary through a sheet"): an itinerary filed
+          as a Google Sheet is drawn as a table on the page; a Doc stays a link card. */}
       {itineraryDocs.length > 0 && (
-        <ItineraryCards docs={itineraryDocs} batches={trip.batches || []} />
+        <ItineraryCards
+          docs={itineraryDocs}
+          batches={trip.batches || []}
+          action="Open the day-by-day plan"
+          live
+          reader={LiveItinerary}
+        />
       )}
 
       {trip.itinerary.length > 0 && (
@@ -1428,6 +1436,14 @@ function ItinerarySection({ trip, itineraryDocs, columns }) {
         </div>
       )}
 
+      <PendingNote docs={itineraryDocs} />
+    </Section>
+  )
+}
+
+function SafetySection({ columns }) {
+  return (
+    <Section id="safety" className="is-stretch">
       {columns.length > 0 && (
         <div className="chip-row">
           {columns.map((c) => (
@@ -1468,7 +1484,7 @@ function ItinerarySection({ trip, itineraryDocs, columns }) {
         </div>
       )}
 
-      <PendingNote docs={[...itineraryDocs, ...columns.flatMap((c) => c.docs)]} />
+      <PendingNote docs={columns.flatMap((c) => c.docs)} />
     </Section>
   )
 }

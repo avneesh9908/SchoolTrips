@@ -11,7 +11,7 @@ import { safeColumns } from '../lib/studentListColumns'
  * browser signed in; the server re-checks it, reads the sheet and drops the hidden
  * columns. Same origin as `/api/lookup`, wherever `rosterApiUrl` points.
  */
-function readThroughServer(listPass, id, gid) {
+export function readThroughServer(listPass, id, gid) {
   const base = config().rosterApiUrl || '/api/lookup'
   const endpoint = new URL('/api/student-list', new URL(base, window.location.href)).toString()
   return fetch(endpoint, {
@@ -103,9 +103,9 @@ export function LiveList({ url, onResolved }) {
     onResolved(state.status === 'error' ? 0 : filledCount(state.rows))
   }, [state, onResolved])
 
-  if (state.status === 'loading') return <div className="live-list is-note">Loading the list…</div>
+  if (state.status === 'loading') return <div className="live-list is-note">Loading…</div>
   if (state.status === 'error') {
-    return <div className="live-list is-note">The list could not be read here — open it below.</div>
+    return <div className="live-list is-note">This sheet could not be read here — open it below.</div>
   }
 
   const [rawHead = [], ...rawBody] = state.rows

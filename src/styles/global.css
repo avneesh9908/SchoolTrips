@@ -879,6 +879,16 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   width: 1%; white-space: nowrap; text-align: right;
   color: var(--soft); font-variant-numeric: tabular-nums;
 }
+/* The itinerary sheet (`LiveItinerary`): grouped by day, so taller than a name list and
+   allowed more room; the day heading sticks while its day scrolls under it. */
+.live-itin .live-list-scroll { max-height: min(70vh, 640px); }
+.live-itin td { vertical-align: top; white-space: pre-line; line-height: 1.45; }
+.live-itin td.is-sr { min-width: 76px; color: var(--muted); font-weight: 700; }
+.live-itin tr.itin-day th {
+  position: sticky; top: 0; z-index: 1; background: var(--wash);
+  font-size: 12px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--navy, var(--ink)); padding: 9px 10px; border-bottom: 1px solid var(--line);
+}
 /* The action line is a real link on a live card, so it needs the underline affordance the
    whole-card version got from being an anchor itself. */
 a.itin-card-open { text-decoration: none; }
