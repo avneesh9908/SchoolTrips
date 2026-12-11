@@ -42,7 +42,7 @@ export function AuthProvider({ children }) {
    * here and nowhere else — no screen ever takes a grade from the URL or from
    * user input.
    */
-  const startSession = useCallback((students, { via, identifier, displayName, role, signedInAs, listPass = '' }) => {
+  const startSession = useCallback((students, { via, identifier, displayName, role, signedInAs, listPass = '', access = '' }) => {
     // Staff have no child row; their scope is every grade.
     if (role === 'admin') {
       setSession({
@@ -54,6 +54,8 @@ export function AuthProvider({ children }) {
         grades: ALL_GRADE_IDS,
         activeStudentId: null,
         listPass,
+        // 'super' or 'manager': may open the Access screen. The server re-checks it.
+        access,
       })
       return
     }
@@ -96,7 +98,7 @@ export function AuthProvider({ children }) {
       // A bare array is the older adapter shape.
       return Array.isArray(result)
         ? { students: result, role: undefined, signedInAs: 'parent' }
-        : { students: result.students || [], role: result.role, signedInAs: result.signedInAs, listPass: result.listPass }
+        : { students: result.students || [], role: result.role, signedInAs: result.signedInAs, listPass: result.listPass, access: result.access }
     }
 
     // Last resort, for an adapter with no `lookup` of its own. Same matcher as
@@ -128,11 +130,11 @@ export function AuthProvider({ children }) {
         return
       }
 
-      const { students, role, signedInAs, listPass } = await resolveIdentity({ credential, email: value })
+      const { students, role, signedInAs, listPass, access } = await resolveIdentity({ credential, email: value })
       if (role !== 'admin' && students.length === 0) {
         throw new Error(NO_MATCH)
       }
-      startSession(students, { via: 'google', identifier: value, displayName: name, role, signedInAs, listPass })
+      startSession(students, { via: 'google', identifier: value, displayName: name, role, signedInAs, listPass, access })
     } finally {
       setBusy(false)
     }
@@ -164,6 +166,8 @@ export function AuthProvider({ children }) {
       isAuthenticated: !!session,
       isAdmin: session?.role === 'admin',
       isStudent: session?.signedInAs === 'student',
+      /** 'super', 'manager' or '' — who may open the Access screen. */
+      accessRole: session?.role === 'admin' ? session.access || '' : '',
       students: session?.students || [],
       activeStudent,
       /** The grade whose trip the chosen child is on. Null until a child is chosen. */

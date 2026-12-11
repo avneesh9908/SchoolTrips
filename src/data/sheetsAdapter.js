@@ -211,6 +211,8 @@ export const sheetsAdapter = {
       role: data.role || 'parent',
       signedInAs: data.signedInAs || 'parent',
       listPass: data.listPass || '',
+      // 'super' or 'manager' for someone who may open the Access screen.
+      access: data.access || '',
       // The server sends only id/name/grade/section; fill the shape the app expects.
       students: (data.students || []).map((s) => ({
         ...s,

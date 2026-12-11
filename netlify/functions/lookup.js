@@ -4,6 +4,7 @@ import { matchStudent } from '../../src/lib/identity.js'
 import { GRADES, normalizeGradeId } from '../../src/lib/grades.js'
 import { verifyGoogleIdToken, SignInError } from './googleToken.js'
 import { issueListPass } from './studentList.js'
+import { accessForSignIn } from './accessStore.js'
 
 /**
  * Resolves a login against the school roster, server-side — a parent's, or from
@@ -96,6 +97,24 @@ async function loadStaffEmails() {
   }
 }
 
+/** A super admin: may add and remove event managers on the Access screen. */
+export function isSuperAdmin(email) {
+  return ADMIN_EMAILS.has(String(email || '').toLowerCase())
+}
+
+/**
+ * Who may open the Access screen: 'super' (ADMIN_EMAILS, or Role "super" in the
+ * access sheet's Managers tab), 'manager' (any other row there), or '' for
+ * everyone else. Read from the sheet's cache on every call, so a removal takes
+ * effect within a minute.
+ */
+export function accessRoleFor(email, access) {
+  const e = String(email || '').toLowerCase()
+  if (isSuperAdmin(e)) return 'super'
+  const row = (access?.managers || []).find((m) => m.email === e)
+  return row ? row.role : ''
+}
+
 async function isStaff(email) {
   if (ADMIN_EMAILS.has(email)) return true
   if (!STAFF_DOMAINS.has(email.split('@')[1])) return false
@@ -126,8 +145,14 @@ const TRIP_ACCESS = new Map(
     .filter(([, trip]) => GRADES.some((g) => g.id === trip))
 )
 
-/** The trip a roster row has been moved to by TRIP_ACCESS, or '' for none. */
-function movedTripFor(student) {
+/**
+ * The trip a roster row has been moved to, or '' for none. The access sheet's
+ * Exceptions tab (keyed by Student ID, set on the Access screen) wins; the older
+ * TRIP_ACCESS variable still applies to anyone the sheet does not list.
+ */
+export function movedTripFor(student, exceptions = []) {
+  const fromSheet = exceptions.find((x) => x.studentId === String(student.id))
+  if (fromSheet && GRADES.some((g) => g.id === fromSheet.trip)) return fromSheet.trip
   for (const email of [...(student.studentEmails || []), ...(student.emails || [])]) {
     const trip = TRIP_ACCESS.get(email)
     if (trip) return trip
@@ -147,7 +172,7 @@ function nameFromEmail(email) {
 
 let cache = { at: 0, students: null }
 
-async function loadRoster() {
+export async function loadRoster() {
   if (!ROSTER_URL) {
     throw new Error('ROSTER_CSV_URL is not configured on the server.')
   }
@@ -179,12 +204,21 @@ export async function resolveSignIn(credential) {
   }
 
   const { email, name } = identity
+  const access = await accessForSignIn()
+  const accessRole = accessRoleFor(email, access)
 
   // Staff are checked before the roster is even loaded — they have no child row.
-  if (await isStaff(email)) {
+  // An event manager signs in as staff too: managing trips means seeing them all.
+  if (accessRole || (await isStaff(email))) {
     return {
       status: 200,
-      body: { role: 'admin', parentName: name || nameFromEmail(email), students: [], listPass: issueListPass(email) },
+      body: {
+        role: 'admin',
+        parentName: name || nameFromEmail(email),
+        students: [],
+        listPass: issueListPass(email),
+        ...(accessRole ? { access: accessRole } : {}),
+      },
     }
   }
 
@@ -230,8 +264,8 @@ export async function resolveSignIn(credential) {
         name: s.name,
         grade: s.grade,
         section: s.section,
-        // Only present for a TRIP_ACCESS student; `tripGradeFor` reads it.
-        ...(movedTripFor(s) ? { trip: movedTripFor(s) } : {}),
+        // Only present for a moved student (Access screen or TRIP_ACCESS); `tripGradeFor` reads it.
+        ...(movedTripFor(s, access.exceptions) ? { trip: movedTripFor(s, access.exceptions) } : {}),
       })),
     },
   }

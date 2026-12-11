@@ -4,6 +4,7 @@ import { RequireAuth, RequireStudent } from './auth/RequireAuth'
 import Login from './pages/Login'
 import ChildPicker from './pages/ChildPicker'
 import TripPage from './pages/TripPage'
+import AccessPage from './pages/AccessPage'
 import { TRIP_LAYOUT } from './lib/layout'
 
 /**
@@ -55,6 +56,8 @@ export default function App() {
             parent can bookmark the one their child is on. */}
         <Route path="/trip/:gradeId" element={<RequireStudent><Page><TripPage /></Page></RequireStudent>} />
         <Route path="/trip/:gradeId/t/:tripIndex" element={<RequireStudent><Page><TripPage /></Page></RequireStudent>} />
+        {/* Event managers and super admins only; the page sends anyone else back. */}
+        <Route path="/access" element={<RequireAuth><Page><AccessPage /></Page></RequireAuth>} />
         <Route path="*" element={<Navigate to="/children" replace />} />
       </Routes>
 

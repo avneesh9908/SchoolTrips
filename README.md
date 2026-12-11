@@ -46,7 +46,9 @@ Set these where the site is hosted (Netlify → Site settings → Environment va
 | `ADMIN_EMAILS` | comma-separated staff addresses that may see every grade |
 | `STAFF_CSV_URL` | the school's `StaffData.csv` feed. Anyone in its `SchoolEmailID` column with an allowed domain sees every grade |
 | `STAFF_EMAIL_DOMAINS` | optional, defaults to `fsksurat.in,fountainheadschools.org` |
-| `TRIP_ACCESS` | optional. Moves single students to another group's trip: `student@fsksurat.in=mlc`, comma-separated. The child sees only that trip |
+| `TRIP_ACCESS` | optional, older way. Moves single students to another group's trip: `student@fsksurat.in=mlc`, comma-separated. The child sees only that trip. Prefer the Access screen |
+| `ACCESS_SHEET_ID` | the app's own Google Sheet for the Access screen (link or id). Share it with the service account as **Editor**. See `docs/ACCESS-SCREEN.md` |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | the service account's whole JSON key. Reads private student lists and the access sheet |
 
 To move one student onto another trip (for example a Grade 10 student going to MLC, Manali),
 set `TRIP_ACCESS` on Railway to `their.school.email@fsksurat.in=mlc` and redeploy. Use the

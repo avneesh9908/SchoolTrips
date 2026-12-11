@@ -36,7 +36,9 @@
     "g3": "/trip-photos/g3.jpg",
     "g4": "/trip-photos/g4.jpg",
     "g6": "/trip-photos/g6.jpg",
-    "g7": "/trip-photos/g7.jpg"
+    "g7": "/trip-photos/g7.jpg",
+    "g11.kilad": "/trip-photos/g1.jpg",
+    "g11.kevdi": "/trip-photos/sk.jpg"
   },
 
   "_venuePhotos": "The reporting-venue picture on the Travel details tab, keyed by grade id: ONE path or Drive share link per grade. Used only while the sheet's Reporting Venue column is empty for that trip; once the school fills that column, the sheet wins.",
@@ -54,7 +56,9 @@
     "g3": "/trip-photos/g3-card.jpg",
     "g4": "/trip-photos/g4-card.jpg",
     "g6": "/trip-photos/g6-card.jpg",
-    "g7": "/trip-photos/g7-card.jpg"
+    "g7": "/trip-photos/g7-card.jpg",
+    "g11.kilad": "/trip-photos/g1-card.jpg",
+    "g11.kevdi": "/trip-photos/sk-card.jpg"
   },
 
   "_slidePreviews": "OVERRIDE ONLY — normally leave this EMPTY. Since 2026-08-24 the Safety, Do's and don'ts and Things to carry decks are framed live from the SHEET's own smart chip in those three columns: the app turns the chip's /presentation/d/<id>/edit link into /embed, so every grade shows the deck the school filed against it with nothing to paste here. A deck only needs 'Anyone with the link -> Viewer' for that; it does NOT need File > Share > Publish to web. Fill a key here only to point one grade at a DIFFERENT deck from the file in its sheet cell, and expect it to WIN over the sheet — a stale entry here silently shows an old deck after staff update the sheet, which is exactly why the g7.* and mlc.* entries below were removed on 2026-08-24 (g7.safety had also stopped resolving: its published URL answered 401, so Grade 7's Safety frame was broken while the sheet's own link worked). Keys are FLAT '<gradeId>.<section>' strings where section is safety, dodont or carry; do NOT nest them, because config merging walks one level and would stringify a nested object. Both /pub and /presentation/d/<id>/edit links are accepted and rewritten to /embed. CHECK ANY LINK YOU PASTE OPENS THE DECK ITS KEY NAMES: three pasted here were once one position rotated (2026-08-17), so Safety showed the do-and-donts deck. Open the URL and read its title.",

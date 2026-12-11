@@ -10,7 +10,7 @@ export function initials(name) {
 }
 
 export function TopBar() {
-  const { isAuthenticated, isAdmin, isStudent, session, students, activeStudent, selectStudent, logout } = useAuth()
+  const { isAuthenticated, isAdmin, isStudent, accessRole, session, students, activeStudent, selectStudent, logout } = useAuth()
   const navigate = useNavigate()
 
   const signOut = () => {
@@ -39,6 +39,11 @@ export function TopBar() {
             {isAdmin && (
               <button className="ghostbtn" onClick={() => navigate('/children')}>
                 All grades
+              </button>
+            )}
+            {accessRole && (
+              <button className="ghostbtn" onClick={() => navigate('/access')}>
+                Trip access
               </button>
             )}
             {/* Shown for a single child too, not just several. The trip page's own

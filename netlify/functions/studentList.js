@@ -1,4 +1,5 @@
-import { createHmac, createSign, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { serviceAccount, accessToken, SCOPE_READ } from './googleServiceAccount.js'
 import { safeColumns } from '../../src/lib/studentListColumns.js'
 
 /**
@@ -52,57 +53,9 @@ export function verifyListPass(pass) {
   }
 }
 
-/* ---- service account → access token (no dependency: RS256 JWT by hand) ---- */
-
-let account = null
-function serviceAccount() {
-  if (account) return account
-  const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON
-  if (!raw) return null
-  try {
-    const parsed = JSON.parse(raw)
-    if (!parsed.client_email || !parsed.private_key) return null
-    account = parsed
-    return account
-  } catch {
-    console.error('[student-list] GOOGLE_SERVICE_ACCOUNT_JSON is not valid JSON.')
-    return null
-  }
-}
-
-let tokenCache = { value: '', exp: 0 }
-async function accessToken() {
-  if (tokenCache.value && tokenCache.exp > Date.now() + 60_000) return tokenCache.value
-  const sa = serviceAccount()
-  const now = Math.floor(Date.now() / 1000)
-  const header = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))
-  const claims = b64url(
-    JSON.stringify({
-      iss: sa.client_email,
-      scope: 'https://www.googleapis.com/auth/spreadsheets.readonly',
-      aud: 'https://oauth2.googleapis.com/token',
-      iat: now,
-      exp: now + 3600,
-    })
-  )
-  const signature = createSign('RSA-SHA256').update(`${header}.${claims}`).sign(sa.private_key, 'base64url')
-  const res = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-      assertion: `${header}.${claims}.${signature}`,
-    }),
-  })
-  if (!res.ok) throw new Error(`token ${res.status}`)
-  const data = await res.json()
-  tokenCache = { value: data.access_token, exp: Date.now() + (data.expires_in || 3600) * 1000 }
-  return tokenCache.value
-}
-
 /** One tab as rows of displayed text, header first. Picked by gid, else the first tab. */
 async function readSheet(id, gid) {
-  const auth = { headers: { Authorization: `Bearer ${await accessToken()}` } }
+  const auth = { headers: { Authorization: `Bearer ${await accessToken(SCOPE_READ)}` } }
   const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(id)}`
   const meta = await fetch(`${base}?fields=sheets.properties(sheetId,title)`, auth)
   if (!meta.ok) return { status: meta.status }
