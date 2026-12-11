@@ -46,6 +46,14 @@
     "mlc": "/venue-photos/surat-station.png"
   },
 
+  "_carryNotes": "One line shown as a Note at the top of the Things to carry tab, keyed by grade id: ONE string per grade (the config merge turns anything else into a string). Shown above the school's own deck or list, never instead of it. Remove a grade's entry to take the note down.",
+  "carryNotes": {
+    "g7": "Students are allowed to carry cash upto 2500/-",
+    "g8": "Students are allowed to carry cash upto 2500/-",
+    "g9": "Students are allowed to carry cash upto 2500/-",
+    "mlc": "Students are allowed to carry cash upto 2500/-"
+  },
+
   "_tripCardPhotos": "The photograph on the grade card in the picker, keyed by grade id. Optional: a grade with no entry here uses its tripPhotos image, and with neither it keeps the grade's colour and icon. It exists separately because the card is a wide 2.6:1 strip while the trip page's banner fills the window, so the same file rarely crops well in both. Served publicly and not behind the login, exactly like tripPhotos, and takes a Drive share link the same way — fetched at 1200px wide here against the banner's 1600px, because the card is only a 132px strip.",
   "tripCardPhotos": {
     "sk": "/trip-photos/sk-card.jpg",

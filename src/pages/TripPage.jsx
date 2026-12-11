@@ -404,6 +404,8 @@ function buildSections(trip, photo, grade) {
     docs: byCategory('Things to carry'),
     lines: trip.carry || [],
     slides: slidePreviewFor(grade.id, 'carry') || soleSlideDeck(byCategory('Things to carry')),
+    // One line from `config.carryNotes`, shown on top of the deck or list (2026-12-11).
+    note: carryNoteFor(trip),
   }
 
   const orientationDocs = byCategory('Parent orientation', 'Student orientation')
@@ -481,11 +483,11 @@ function buildSections(trip, photo, grade) {
     })
   }
 
-  if (carry.slides || carry.docs.length || carry.lines.length) {
+  if (carry.slides || carry.docs.length || carry.lines.length || carry.note) {
     out.push({
       id: 'carry',
       label: 'Things to carry',
-      node: <CarrySection key="carry" docs={carry.docs} lines={carry.lines} slides={carry.slides} />,
+      node: <CarrySection key="carry" docs={carry.docs} lines={carry.lines} slides={carry.slides} note={carry.note} />,
     })
   }
 
@@ -1224,7 +1226,7 @@ function RuleStack({ lines }) {
  * reads standing over a suitcase, so it gets the width rather than a third of a
  * row. It flows into columns so all thirteen items fit on screen at once.
  */
-function CarrySection({ docs, lines, slides }) {
+function CarrySection({ docs, lines, slides, note = '' }) {
   return (
     <Section id="carry" className="is-stretch">
       {/* The drawn scene beside the school's own deck, never instead of it: it
@@ -1238,6 +1240,11 @@ function CarrySection({ docs, lines, slides }) {
           <h4>Things to carry</h4>
           {!slides && <span className="chip-count">{docs.length || lines.length}</span>}
         </div>
+        {/* Above the deck, not below it: a rule the school wants every family to
+            read, not one they find after scrolling a slide deck. */}
+        {note && (
+          <p className="carry-note"><strong>Note:</strong> {note}</p>
+        )}
         {slides ? (
           <>
             <div className="chip-slides">
@@ -1601,6 +1608,10 @@ function TravelNotes({ text, className }) {
  * while the sheet has none for this trip, so the school can move it into the
  * sheet whenever it likes and the config entry simply stops being read.
  */
+function carryNoteFor(trip) {
+  return config().carryNotes?.[trip.grade] || ''
+}
+
 function venueFor(trip) {
   return trip.venue || config().venuePhotos?.[trip.grade] || ''
 }

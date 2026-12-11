@@ -1170,6 +1170,14 @@ ul.plain.chip-lines { display: block; }
 .chip-mark svg { width: 14px; height: 14px; }
 .chip-col.is-safety .chip-mark { background: var(--green-bg); color: var(--green); border-radius: var(--r-pill); }
 .chip-col.is-carry .chip-mark { background: var(--amber-bg); color: var(--amber); }
+/* A note from config.carryNotes, above the deck or list (2026-12-11). `.chip-col`
+   has no padding of its own, so the note brings its own side margins. */
+.carry-note {
+  flex: 0 0 auto; margin: 14px 14px 0; padding: 10px 14px; border-radius: 10px;
+  background: var(--amber-bg); border: 1px solid var(--amber-line);
+  color: var(--ink); font-size: 15px; line-height: 1.5; text-align: left;
+}
+.carry-note strong { color: var(--amber); }
 /* A `Do:` / `Don't:` line overrides the column's own marker — that prefix is the
    only thing separating the two sides in the sheet's single column. */
 .chip-lines > li.is-do .chip-mark { background: var(--green-bg); color: var(--green); }
