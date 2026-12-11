@@ -42,6 +42,7 @@
   "_venuePhotos": "The reporting-venue picture on the Travel details tab, keyed by grade id: ONE path or Drive share link per grade. Used only while the sheet's Reporting Venue column is empty for that trip; once the school fills that column, the sheet wins.",
   "venuePhotos": {
     "g7": "/venue-photos/surat-station.png",
+    "g8": "/venue-photos/surat-station.png",
     "g9": "/venue-photos/surat-station.png",
     "mlc": "/venue-photos/surat-station.png"
   },
