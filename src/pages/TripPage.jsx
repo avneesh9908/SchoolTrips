@@ -463,6 +463,7 @@ function buildSections(trip, photo, grade) {
             kind="Student list"
             action="Open the student list"
             live
+            splitByBatch
           />
         </Section>
       ),
@@ -1318,12 +1319,12 @@ function CarrySection({ docs, lines, slides, note = '' }) {
  * `null` means the fetch has not resolved: neither is shown, which is why the link
  * does not flash in and then vanish under a table that was about to arrive.
  */
-function LiveDocCard({ url, action, reader: Reader = LiveList, children }) {
+function LiveDocCard({ url, action, reader: Reader = LiveList, batches, children }) {
   const [names, setNames] = useState(null)
   return (
     <div className="itin-card is-live">
       {children}
-      <Reader url={url} onResolved={setNames} />
+      <Reader url={url} onResolved={setNames} batches={batches} />
       {names === 0 && (
         <a className="itin-card-open" href={url} target="_blank" rel="noopener noreferrer">
           {action} ↗
@@ -1340,6 +1341,7 @@ function ItineraryCards({
   action = 'Open the day-by-day plan',
   live = false,
   reader,
+  splitByBatch = false,
 }) {
   const byLabel = new Map(batches.map((b) => [b.label, b]))
 
@@ -1383,7 +1385,14 @@ function ItineraryCards({
          */
         if (isLive) {
           return (
-            <LiveDocCard key={`itin-${i}`} url={d.url} action={action} reader={reader}>
+            <LiveDocCard
+              key={`itin-${i}`}
+              url={d.url}
+              action={action}
+              reader={reader}
+              // One list for the whole grade (the junior school): split it into batch tabs.
+              batches={splitByBatch && !batch ? batches : undefined}
+            >
               {body}
             </LiveDocCard>
           )

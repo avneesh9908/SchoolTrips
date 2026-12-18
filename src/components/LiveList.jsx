@@ -4,6 +4,7 @@ import { parseCsv } from '../data/csv'
 import { useAuth } from '../auth/AuthContext'
 import { config } from '../config'
 import { safeColumns } from '../lib/studentListColumns'
+import { sectionKey } from '../data/tripApp'
 
 /**
  * A private list, read by OUR server with the school's service account (2026-11-28:
@@ -51,8 +52,9 @@ export function readThroughServer(listPass, id, gid) {
  * IS the answer — and not called at all while loading, so no link flickers in and
  * out under the table.
  */
-export function LiveList({ url, onResolved }) {
+export function LiveList({ url, onResolved, batches }) {
   const [state, setState] = useState({ status: 'loading' })
+  const [tab, setTab] = useState('')
   const { session } = useAuth()
   const listPass = session?.listPass || ''
 
@@ -143,10 +145,40 @@ export function LiveList({ url, onResolved }) {
    * was removed on 2026-08-20 at their own request — so there was nothing left to
    * tell a reader why. The card's Open link takes over instead; see `onResolved`.
    */
-  const shown = filled
+  const groups = batchGroups(headers, filled, batches)
+  const current = groups && (groups.find((g) => g.id === tab) || groups[0])
+  // A batch tab numbers its own rows: the sheet's serials restart per section.
+  const renumber = current && /^(sr|s\.?\s*no|serial|#)/i.test(headers[0])
+  const shown = current
+    ? renumber
+      ? current.rows.map((r, i) => [String(i + 1), ...r.slice(1)])
+      : current.rows
+    : filled
 
   return (
     <div className="live-list">
+      {groups && filled.length > 0 && (
+        <>
+          <div className="live-list-tabs" role="tablist" aria-label="Student list by batch">
+            {groups.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                role="tab"
+                aria-selected={g.id === current.id}
+                className={g.id === current.id ? 'is-active' : undefined}
+                onClick={() => setTab(g.id)}
+              >
+                {g.label}
+                <span className="live-list-count">{g.rows.length}</span>
+              </button>
+            ))}
+          </div>
+          <p className="live-list-summary">
+            {[current.dates, current.sections.join(', ')].filter(Boolean).join('  ·  ')}
+          </p>
+        </>
+      )}
       {shown.length > 0 && (
         <div className="live-list-scroll">
           <table>
@@ -171,6 +203,47 @@ export function LiveList({ url, onResolved }) {
       )}
     </div>
   )
+}
+
+/**
+ * The junior school keeps a whole grade in ONE list, while the trip sheet says which
+ * sections travel in which batch (2026-12-17: "batch one, batch two ... show this student
+ * list according to batches"). So the list is split here by its Section column, against
+ * `trip.batches[].sections`. Batch tabs only, no whole-grade tab (2026-12-18: "only batch 1
+ * batch 2 and batch 3"); rows whose section no batch names get a "No batch" tab so no one
+ * silently drops off the list. `null` (no tabs) when there are fewer than two batches
+ * with sections, no Section column, or no row matches any batch.
+ */
+function batchGroups(headers, rows, batches) {
+  const withSections = (batches || []).filter((b) => b.sections?.length)
+  if (withSections.length < 2) return null
+  const col = headers.findIndex((h) => /section|^sec\.?$|division|^div\.?$/i.test(String(h).trim()))
+  if (col < 0) return null
+
+  const batchOf = new Map()
+  withSections.forEach((b) => b.sections.forEach((s) => batchOf.set(sectionKey(s), b.label)))
+  const per = withSections.map((b) => ({
+    id: b.label,
+    label: b.label,
+    dates: b.headline || '',
+    sections: b.sections,
+    rows: [],
+  }))
+  const byLabel = new Map(per.map((g) => [g.id, g]))
+  const loose = []
+  for (const r of rows) {
+    const g = byLabel.get(batchOf.get(sectionKey(r[col])))
+    if (g) g.rows.push(r)
+    else loose.push(r)
+  }
+  if (loose.length === rows.length) return null
+
+  const out = [...per]
+  if (loose.length) {
+    const names = [...new Set(loose.map((r) => String(r[col] || '').trim()).filter(Boolean))]
+    out.push({ id: 'none', label: 'No batch', dates: 'Not named in any batch', sections: names, rows: loose })
+  }
+  return out
 }
 
 /**

@@ -1327,6 +1327,25 @@ But the tab does hand a grade's parents a route to their batch's names, so the c
 decision is the school's and should not be quietly widened. Do not start rendering list CONTENT in
 the page on the strength of this tab existing.
 
+### Batch tabs on a whole-grade student list (2026-12-17, on `main`)
+User: "batch one, batch two ... show this student list according to batches". The junior school
+keeps a grade in ONE list (one card, no batch pill) with a Section column and no Batch column; the
+trip sheet's `Sections` cell says which sections travel in which batch. So `LiveList` now takes
+`batches` and `batchGroups()` splits rows by Section against `trip.batches[].sections` (new field,
+built by `batchSectionNames` in `tripApp.js`; matched through the exported `sectionKey`, so
+"Mavericks - 5" = "MLC"). Tabs: one per batch that has sections (as many as the sheet lists —
+g3 and g5 have three, not two), opening on Batch 1, and **No batch** only when some section is in
+no batch, so nobody silently drops off. **No whole-grade "All students" tab** — built on 12-17,
+removed 12-18 at the user's request ("consolidate wala nikal do only batch 1 batch 2 and batch 3").
+A batch tab shows "dates · sections" and renumbers SR NO 1..n (the sheet's serials restart per
+section). No tabs when
+fewer than two batches have sections, no Section column, or no row matches. Only for a card whose
+doc has no batch of its own (`splitByBatch` on the Student list's `ItineraryCards`); senior
+per-batch list cards are unchanged. Tabs wrap (a sideways-scrolling row hid the selected tab on a
+phone). Verified on dev with a staged staff session: g3 138 = 50 + 51 + 37, g5 147 = 52 + 44 + 51,
+each tab holds only its sections, 375px no overflow, build ok. g7 and mlc lists are private
+locally (anonymous read refused), so untested here.
+
 ### The itinerary SHEET is drawn on the page, and Safety has its own tab again (2026-12-02)
 User: "show the itinerary here through a sheet and show safety and do and dont next new tab".
 - **Itinerary**: the g7 itinerary chip is a Google **Sheet**. `ItineraryCards` gets `live` +
@@ -3552,6 +3571,7 @@ Raised in `docs/DATA-HANDOVER.md`; none answered yet. Do not assume any of these
 - `legacy/trip-explorer.html` is frozen reference. Do not edit it.
 
 ## Changelog
+- 2026-12-18 — **Student list batch tabs on `main`** (the user: only this goes live; everything else stays on its branch). A whole-grade (junior) list is split into Batch 1 / 2 / 3 tabs by its Section column, opening on Batch 1, with no "All students" tab. Built from a clean `origin/main` worktree with only `LiveList.jsx`, `tripApp.js`, `TripPage.jsx` and the `.live-list-tabs` CSS; the Access work is not in it.
 - 2026-12-11 — Added `g8` to `config.venuePhotos`, using the same `/venue-photos/surat-station.png` (Grade 8 Batch 2 reports at Surat Railway Station, near Dhanvantri Medical). Grades with the photo are now g7, g8, g9 and mlc. Verified locally as staff (`travel-split has-venue`, image loaded). Not committed yet.
 - 2026-12-11 — Cash note (`config.carryNotes`, `1b13e4a`) live on g7/g8/g9/mlc. Keyur (staff) didn't see it on /trip/mlc. Not reproduced: a staff session at 1280px on the live bundle `index-BJ5GA6Mm.js` shows it. `index.html` is `no-store` and `config.json` is fetched `no-store`, but the SPA reads config only once, at page load. So a tab opened before the deploy keeps the old config until it is reloaded, and clicking between tabs is not enough. First step for "I can't see the new change": Ctrl+Shift+R. Probably also explains his missing venue photo (unconfirmed).
 - 2026-12-02 — "Some grades don't show the itinerary": their sheets are private (401) — sk, g1, g2, g4, g5, g6, g9, mlc. Sharing problem, not code. The error line was removed so those cards show just the open link. Not committed.

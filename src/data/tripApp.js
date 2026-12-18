@@ -487,7 +487,24 @@ export function sectionsOf(row) {
     .filter((s) => s && !/\d/.test(s))
 }
 
+/**
+ * One batch's section names as the school typed them, for the student list's batch tabs.
+ * Same two spellings as `sectionsOf`: a "Section:" line, or a first line with no date in it.
+ */
+function batchSectionNames(text) {
+  const t = String(text || '')
+  const explicit = [...t.matchAll(/sections?\s*:\s*([^\n]+)/gi)].map((m) => m[1])
+  const source = explicit.length ? explicit.join(',') : (t.split('\n')[0] || '')
+  return source
+    .split(/[,&/]|\band\b/i)
+    .map((s) => s.replace(/[.\s]+$/, '').trim())
+    .filter((s) => s && !/\d/.test(s))
+}
+
 const sameSection = (a, b) => normalizeSection(a) === normalizeSection(b)
+
+/** The key two spellings of one section share ("Mavericks - 5" and "MLC" included). */
+export const sectionKey = (s) => normalizeSection(s)
 
 /**
  * "Mavericks -7" and "mavericks-7" are the same section. So are "Mavericks - 5"
@@ -691,7 +708,12 @@ export function assembleTripApp(gradeId, rows, { section, tripIndex = 0 } = {}) 
 
   const asCard = (label, text) => {
     const lines = text.split('\n').map((l) => l.trim()).filter(Boolean)
-    return { label, headline: stripBatchPrefix(lines[0] || ''), detail: lines.slice(1).join('\n') }
+    return {
+      label,
+      headline: stripBatchPrefix(lines[0] || ''),
+      detail: lines.slice(1).join('\n'),
+      sections: batchSectionNames(text),
+    }
   }
 
   const batches = all
@@ -710,6 +732,7 @@ export function assembleTripApp(gradeId, rows, { section, tripIndex = 0 } = {}) 
         // treatment `heroDates` already gives the Overview meta line.
         headline: stripBatchPrefix(lines[0] || ''),
         detail: lines.slice(1).join('\n'),
+        sections: batchSectionNames(stripBatchPrefix(cell)),
       }]
     })
 

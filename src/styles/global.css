@@ -855,6 +855,25 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   max-height: calc(var(--live-head) + var(--live-rows) * var(--live-row));
   overflow-y: auto; border-radius: 12px; background: #fff;
 }
+/* Batch tabs over one whole-grade list (the junior school). They wrap rather than scroll
+   sideways: a sideways row hid the selected tab off the edge of a phone. */
+.live-list-tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 4px; }
+.live-list-tabs button {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 14px; border-radius: var(--r-pill); cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.28); background: transparent; color: #fff;
+  font: inherit; font-size: 13.5px; font-weight: 700; line-height: 18px;
+}
+.live-list-tabs button:hover { border-color: rgba(255, 255, 255, 0.6); }
+.live-list-tabs button.is-active { background: #fff; border-color: #fff; color: var(--navy); }
+.live-list-count {
+  min-width: 22px; padding: 1px 7px; border-radius: var(--r-pill); text-align: center;
+  background: rgba(255, 255, 255, 0.16); font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.live-list-tabs button.is-active .live-list-count { background: var(--amber); color: #3a2100; }
+.live-list-summary {
+  margin: 6px 0 10px; font-size: 13.5px; line-height: 1.5; color: rgba(255, 255, 255, 0.78);
+}
 .live-list table { width: 100%; border-collapse: collapse; font-size: 13px; }
 /* `line-height` is explicit on both, and that is load-bearing: `--live-row` above counts on
    it to make "fifteen rows" mean fifteen rows. Re-measure both if the font or padding moves. */
