@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { describeDoc } from '../lib/docPreview'
 import { parseCsv } from '../data/csv'
 import { useAuth } from '../auth/AuthContext'
-import { readThroughServer } from './LiveList'
+import { readThroughServer, listTabs } from './LiveList'
 
 /**
  * The day-by-day plan, read from the school's itinerary SHEET and drawn on the page
@@ -20,6 +20,7 @@ import { readThroughServer } from './LiveList'
  */
 export function LiveItinerary({ url, onResolved }) {
   const [state, setState] = useState({ status: 'loading' })
+  const [tab, setTab] = useState('')
   const { session } = useAuth()
   const listPass = session?.listPass || ''
 
@@ -31,22 +32,46 @@ export function LiveItinerary({ url, onResolved }) {
       return
     }
 
-    const src = `https://docs.google.com/spreadsheets/d/${id}/export?format=csv` + (gid ? `&gid=${gid}` : '')
+    const readTab = (g) =>
+      fetch(`https://docs.google.com/spreadsheets/d/${id}/export?format=csv` + (g ? `&gid=${g}` : ''))
+        .then((res) => {
+          if (!res.ok) throw new Error(String(res.status))
+          return res.text()
+        })
+        .then((text) => {
+          if (/^\s*</.test(text)) throw new Error('not shared')
+          return parseCsv(text)
+        })
+        .catch(() => {
+          if (!listPass) throw new Error('no pass')
+          return readThroughServer(listPass, id, g)
+        })
+
+    /**
+     * One file, several itineraries (2026-12-29, G5: "B1 has an itinerary, and B2 & 3 have
+     * a separate itinerary ... create two different tabs"). The trip sheet links only one
+     * of them, so when the linked tab is one of two or more visible "...Itinerary" tabs,
+     * every one is read and shown as its own tab, named as the sheet names it.
+     */
+    const load = listTabs(id)
+      .catch(() => null)
+      .then((tabs) => {
+        const itins = (tabs || []).filter((t) => /itinerar/i.test(t.name))
+        const linked = gid || '0'
+        if (itins.length < 2 || !itins.some((t) => t.gid === linked)) {
+          return readTab(gid).then((rows) => ({ days: groupDays(rows) }))
+        }
+        return Promise.all(itins.map((t) => readTab(t.gid))).then((all) => ({
+          days: groupDays(all[itins.findIndex((t) => t.gid === linked)]),
+          plans: itins
+            .map((t, i) => ({ id: t.gid, label: itineraryTabLabel(t.name), days: groupDays(all[i]) }))
+            .filter((p) => p.days.length),
+        }))
+      })
+
     let live = true
-    fetch(src)
-      .then((res) => {
-        if (!res.ok) throw new Error(String(res.status))
-        return res.text()
-      })
-      .then((text) => {
-        if (/^\s*</.test(text)) throw new Error('not shared')
-        return parseCsv(text)
-      })
-      .catch(() => {
-        if (!listPass) throw new Error('no pass')
-        return readThroughServer(listPass, id, gid)
-      })
-      .then((rows) => live && setState({ status: 'ready', days: groupDays(rows) }))
+    load
+      .then((data) => live && setState({ status: 'ready', ...data }))
       .catch(() => live && setState({ status: 'error' }))
 
     return () => {
@@ -64,11 +89,31 @@ export function LiveItinerary({ url, onResolved }) {
   // "Open the day-by-day plan" link is the answer, with no error line above it.
   if (state.status === 'error' || !state.days.length) return null
 
+  const plans = state.plans?.length > 1 ? state.plans : null
+  const current = plans && (plans.find((p) => p.id === tab) || plans[0])
+  const days = current ? current.days : state.days
+
   return (
     <div className="live-list live-itin">
+      {plans && (
+        <div className="live-list-tabs" role="tablist" aria-label="Itinerary by batch">
+          {plans.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={p.id === current.id}
+              className={p.id === current.id ? 'is-active' : undefined}
+              onClick={() => setTab(p.id)}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="live-list-scroll">
         <table>
-          {state.days.map((d, i) => (
+          {days.map((d, i) => (
             <tbody key={i}>
               {d.title && (
                 <tr className="itin-day">
@@ -87,6 +132,12 @@ export function LiveItinerary({ url, onResolved }) {
       </div>
     </div>
   )
+}
+
+/** "Batch 2 and 3 Itinerary" -> "Batch 2 & 3"; a tab named only "Itinerary" keeps that name. */
+function itineraryTabLabel(name) {
+  const short = name.replace(/itinerar(y|ies)/i, '').replace(/\band\b/gi, '&').replace(/[\s\-–:]+$|^[\s\-–:]+/g, '').replace(/\s+/g, ' ')
+  return short || name
 }
 
 const TIME = /^\d{1,2}(:\d{2})?\s*(am|pm)?$|^\d{1,2}[:.]\d{2}/i

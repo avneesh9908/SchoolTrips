@@ -57,6 +57,7 @@ export function LiveList({ url, onResolved, batches }) {
   const [tab, setTab] = useState('')
   const { session } = useAuth()
   const listPass = session?.listPass || ''
+  const wholeGrade = Boolean(batches?.length)
 
   useEffect(() => {
     const { kind, id } = describeDoc(url)
@@ -66,34 +67,31 @@ export function LiveList({ url, onResolved, batches }) {
       return
     }
 
-    const src =
-      `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv` +
-      (gid ? `&gid=${gid}` : '')
+    const linked = () =>
+      readPublicTab(id, gid)
+        // Not public: the server reads it for this signed-in family.
+        .catch(() => {
+          if (!listPass) throw new Error('no pass')
+          return readThroughServer(listPass, id, gid)
+        })
+        // Same hidden columns on both paths, so a public list cannot show more.
+        .then((rows) => ({ rows: safeColumns(rows) }))
+
+    const load = wholeGrade
+      ? readBatchTabs(id)
+          .catch(() => null)
+          .then((tabs) => (tabs ? { tabs } : linked()))
+      : linked()
 
     let live = true
-    fetch(src)
-      .then((res) => {
-        if (!res.ok) throw new Error(String(res.status))
-        return res.text()
-      })
-      .then((text) => {
-        // Google answers a permission failure with an HTML sign-in page, not an error.
-        if (/^\s*</.test(text)) throw new Error('not shared')
-        return parseCsv(text)
-      })
-      // Not public: the server reads it for this signed-in family.
-      .catch(() => {
-        if (!listPass) throw new Error('no pass')
-        return readThroughServer(listPass, id, gid)
-      })
-      // Same hidden columns on both paths, so a public list cannot show more.
-      .then((rows) => live && setState({ status: 'ready', rows: safeColumns(rows) }))
+    load
+      .then((data) => live && setState({ status: 'ready', ...data }))
       .catch(() => live && setState({ status: 'error' }))
 
     return () => {
       live = false
     }
-  }, [url, listPass])
+  }, [url, listPass, wholeGrade])
 
   /**
    * Must sit above the early returns: a hook cannot run conditionally, and the
@@ -102,31 +100,18 @@ export function LiveList({ url, onResolved, batches }) {
    */
   useEffect(() => {
     if (!onResolved || state.status === 'loading') return
-    onResolved(state.status === 'error' ? 0 : filledCount(state.rows))
+    if (state.status === 'error') return onResolved(0)
+    onResolved(
+      state.tabs
+        ? state.tabs.reduce((n, t) => n + filledCount(t.rows), 0)
+        : filledCount(state.rows)
+    )
   }, [state, onResolved])
 
   if (state.status === 'loading') return <div className="live-list is-note">Loading…</div>
   if (state.status === 'error') {
     return <div className="live-list is-note">This sheet could not be read here — open it below.</div>
   }
-
-  const [rawHead = [], ...rawBody] = state.rows
-  /** A row carrying nothing but its serial number has not been filled in yet. */
-  const rawFilled = rawBody.filter((r) => r.slice(1).some((c) => String(c ?? '').trim() !== ''))
-
-  /**
-   * Columns with no header AND no value in any filled row are dropped (2026-11-28). The
-   * junior lists carry a dozen blank columns to the right of Section; Google's own view
-   * drew every one as an empty grid, which is what the school called "ui is not good".
-   */
-  const keep = rawHead
-    .map((_, c) => c)
-    .filter((c) => String(rawHead[c] ?? '').trim() || rawFilled.some((r) => String(r[c] ?? '').trim()))
-  const head = keep.map((c) => String(rawHead[c] ?? ''))
-  const filled = rawFilled.map((r) => keep.map((c) => String(r[c] ?? '')))
-
-  const { first } = splitMergedHeading(head[0])
-  const headers = [first, ...head.slice(1)]
 
   /**
    * **The table, and nothing but the table** (2026-08-20: the school removed both the
@@ -145,19 +130,40 @@ export function LiveList({ url, onResolved, batches }) {
    * was removed on 2026-08-20 at their own request — so there was nothing left to
    * tell a reader why. The card's Open link takes over instead; see `onResolved`.
    */
-  const groups = batchGroups(headers, filled, batches)
+  let groups = null
+  let single = null
+  if (state.tabs) {
+    // The school's own Batch tabs: each is shown exactly as typed, serials included.
+    groups = state.tabs.map((t) => {
+      const { headers, filled } = tableOf(t.rows)
+      const b = (batches || []).find((x) => batchNumber(x.label) === t.number)
+      return {
+        id: t.gid,
+        label: `Batch ${t.number}`,
+        dates: b?.headline || '',
+        sections: b?.sections || [],
+        headers,
+        rows: filled,
+      }
+    })
+  } else {
+    const { headers, filled } = tableOf(state.rows)
+    // A batch tab numbers its own rows: the sheet's serials restart per section.
+    const renumber = /^(sr|s\.?\s*no|serial|#)/i.test(headers[0])
+    groups = batchGroups(headers, filled, batches)?.map((g) => ({
+      ...g,
+      headers,
+      rows: renumber ? g.rows.map((r, i) => [String(i + 1), ...r.slice(1)]) : g.rows,
+    }))
+    if (!groups) single = { headers, rows: filled }
+  }
   const current = groups && (groups.find((g) => g.id === tab) || groups[0])
-  // A batch tab numbers its own rows: the sheet's serials restart per section.
-  const renumber = current && /^(sr|s\.?\s*no|serial|#)/i.test(headers[0])
-  const shown = current
-    ? renumber
-      ? current.rows.map((r, i) => [String(i + 1), ...r.slice(1)])
-      : current.rows
-    : filled
+  const { headers, rows: shown } = current || single
+  const anyNames = groups ? groups.some((g) => g.rows.length) : shown.length > 0
 
   return (
     <div className="live-list">
-      {groups && filled.length > 0 && (
+      {groups && anyNames && (
         <>
           <div className="live-list-tabs" role="tablist" aria-label="Student list by batch">
             {groups.map((g) => (
@@ -244,6 +250,87 @@ function batchGroups(headers, rows, batches) {
     out.push({ id: 'none', label: 'No batch', dates: 'Not named in any batch', sections: names, rows: loose })
   }
   return out
+}
+
+/** One public tab as rows. Google answers a permission failure with an HTML sign-in page. */
+function readPublicTab(id, gid) {
+  const src =
+    `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv` + (gid ? `&gid=${gid}` : '')
+  return fetch(src)
+    .then((res) => {
+      if (!res.ok) throw new Error(String(res.status))
+      return res.text()
+    })
+    .then((text) => {
+      if (/^\s*</.test(text)) throw new Error('not shared')
+      return parseCsv(text)
+    })
+}
+
+const batchNumber = (name) => Number((String(name || '').match(/batch\s*-?\s*(\d+)/i) || [])[1]) || 0
+
+/**
+ * The school's per-batch tabs, read straight from the list's spreadsheet (2026-12-29).
+ *
+ * The junior lists began as one whole-grade tab, which the trip sheet still links. The
+ * school then split each file into "Batch 1 / 2 / 3" tabs, hid the old one and kept
+ * editing the new ones, so the page went on showing the hidden tab: Grade 1 read
+ * 52 / 55 / 31 against the sheet's 55 / 53 / 26, and no correction reached it.
+ *
+ * `/htmlview` lists the VISIBLE tabs with their gids and answers with CORS; a hidden tab
+ * is not listed. Tabs whose name says "Batch N" and not "Itinerary" are the lists
+ * ("Batch 1", "Batch 1 Student List", "Students' List - Batch 1"). `null` when the file
+ * is private or has fewer than two such tabs, and the linked tab is read as before.
+ */
+/** The spreadsheet's VISIBLE tabs, in sheet order: `[{name, gid}]`, `null` if unreadable. */
+export async function listTabs(id) {
+  const res = await fetch(`https://docs.google.com/spreadsheets/d/${id}/htmlview`)
+  if (!res.ok) return null
+  const html = await res.text()
+  return [...html.matchAll(/\{name:\s*"((?:[^"\\]|\\.)*)"[^{}]*?gid:\s*"(\d+)"/g)].map(([, raw, gid]) => ({
+    name: unescapeJs(raw).trim(),
+    gid,
+  }))
+}
+
+async function readBatchTabs(id) {
+  const all = await listTabs(id)
+  if (!all) return null
+  const seen = new Set()
+  const tabs = all
+    .filter((t) => !/itinerar/i.test(t.name))
+    .map((t) => ({ ...t, number: batchNumber(t.name) }))
+    .filter((t) => t.number && !seen.has(t.number) && seen.add(t.number))
+    .sort((a, b) => a.number - b.number)
+  if (tabs.length < 2) return null
+  const rows = await Promise.all(tabs.map((t) => readPublicTab(id, t.gid)))
+  return tabs.map((t, i) => ({ number: t.number, gid: t.gid, rows: safeColumns(rows[i]) }))
+}
+
+function unescapeJs(s) {
+  try {
+    return JSON.parse(`"${s.replace(/\\x([0-9a-f]{2})/gi, '\\u00$1')}"`)
+  } catch {
+    return s
+  }
+}
+
+/**
+ * Rows (header first) to the table's headers and its filled rows. A row carrying nothing
+ * but its serial number has not been filled in yet. Columns with no header AND no value
+ * in any filled row are dropped (2026-11-28): the junior lists carry a dozen blank
+ * columns to the right of Section, which is what the school called "ui is not good".
+ */
+function tableOf(rows) {
+  const [rawHead = [], ...rawBody] = rows || []
+  const rawFilled = rawBody.filter((r) => r.slice(1).some((c) => String(c ?? '').trim() !== ''))
+  const keep = rawHead
+    .map((_, c) => c)
+    .filter((c) => String(rawHead[c] ?? '').trim() || rawFilled.some((r) => String(r[c] ?? '').trim()))
+  const head = keep.map((c) => String(rawHead[c] ?? ''))
+  const filled = rawFilled.map((r) => keep.map((c) => String(r[c] ?? '')))
+  const { first } = splitMergedHeading(head[0])
+  return { headers: [first, ...head.slice(1)], filled }
 }
 
 /**

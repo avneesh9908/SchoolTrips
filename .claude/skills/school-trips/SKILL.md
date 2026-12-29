@@ -1346,6 +1346,21 @@ phone). Verified on dev with a staged staff session: g3 138 = 50 + 51 + 37, g5 1
 each tab holds only its sections, 375px no overflow, build ok. g7 and mlc lists are private
 locally (anonymous read refused), so untested here.
 
+**Superseded where the file has Batch tabs (2026-12-29, not committed).** The school split every
+junior list file (sk, g1-g6) into visible `Batch 1 / 2 / 3` tabs and HID the whole-grade tab the
+trip sheet still links (g1 links `gid=1664628663`), so the page kept showing the stale hidden tab:
+G1 read 52/55/31 against the sheet's 55/53/26 and no edit reached it. `LiveList` now, for a
+whole-grade card (`batches` passed), first reads `/d/<id>/htmlview` (CORS OK, lists only VISIBLE
+tabs as `{name: "...", ..., gid: "..."}`), keeps tabs named `Batch N` without "Itinerary"
+("Batch 1 Student List", "Students\x27 List - Batch 1" both match), reads each by gid via gviz,
+and shows one tab per batch with the sheet's OWN serials (no renumbering) and the batch's dates
+and sections from the trip sheet, matched by number. Fewer than two such tabs, or a private file
+→ the old path (linked tab, Section split, server read). Batch tabs differ in columns per tab
+(g1 Batch 1 has no Section; g5 Batch 1 carries a Male/Female/Total box as extra columns).
+Verified on dev as staff: sk 54/64, g1 55/53/26, g2 48/52/34, g3 50/51/37, g4 48/54/32,
+g5 51/44/52, g6 27/25. **The hidden whole-grade tabs are still anonymously readable and carry
+Aadhaar, DOB and emails** (`safeColumns` keeps them off the page, but the link is public).
+
 ### The itinerary SHEET is drawn on the page, and Safety has its own tab again (2026-12-02)
 User: "show the itinerary here through a sheet and show safety and do and dont next new tab".
 - **Itinerary**: the g7 itinerary chip is a Google **Sheet**. `ItineraryCards` gets `live` +
@@ -3571,6 +3586,8 @@ Raised in `docs/DATA-HANDOVER.md`; none answered yet. Do not assume any of these
 - `legacy/trip-explorer.html` is frozen reference. Do not edit it.
 
 ## Changelog
+- 2026-12-29 — Itinerary tabs: when the linked itinerary tab is one of 2+ visible "…Itinerary" tabs in its file, `LiveItinerary` reads all of them (`listTabs` from `LiveList`, via `/htmlview`) and shows one tab each, labelled from the tab name ("Batch 2 and 3 Itinerary" → "Batch 2 & 3"). G5 asked for this (Hitaishi): Batch 1 / Batch 2 & 3; G3 gets Batch 1/2/3. G5 B3 list = 52 with the batch-tab fix. G7 itinerary sheet now answers 401 anonymously, so it shows only the open link — already the case before this change. Not committed.
+- 2026-12-29 — Junior student lists read the school's visible Batch tabs (via `/htmlview`) instead of the hidden whole-grade tab the trip sheet links; fixes G1 52/55/31 vs sheet 55/53/26 and edits not showing. Verified on dev for sk, g1-g6; build ok. Not committed.
 - 2026-12-18 — **Student list batch tabs on `main`** (the user: only this goes live; everything else stays on its branch). A whole-grade (junior) list is split into Batch 1 / 2 / 3 tabs by its Section column, opening on Batch 1, with no "All students" tab. Built from a clean `origin/main` worktree with only `LiveList.jsx`, `tripApp.js`, `TripPage.jsx` and the `.live-list-tabs` CSS; the Access work is not in it.
 - 2026-12-11 — Added `g8` to `config.venuePhotos`, using the same `/venue-photos/surat-station.png` (Grade 8 Batch 2 reports at Surat Railway Station, near Dhanvantri Medical). Grades with the photo are now g7, g8, g9 and mlc. Verified locally as staff (`travel-split has-venue`, image loaded). Not committed yet.
 - 2026-12-11 — Cash note (`config.carryNotes`, `1b13e4a`) live on g7/g8/g9/mlc. Keyur (staff) didn't see it on /trip/mlc. Not reproduced: a staff session at 1280px on the live bundle `index-BJ5GA6Mm.js` shows it. `index.html` is `no-store` and `config.json` is fetched `no-store`, but the SPA reads config only once, at page load. So a tab opened before the deploy keeps the old config until it is reloaded, and clicking between tabs is not enough. First step for "I can't see the new change": Ctrl+Shift+R. Probably also explains his missing venue photo (unconfirmed).
